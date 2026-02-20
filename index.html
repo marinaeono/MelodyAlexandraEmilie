@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Jeux pour les filles</title>
+
+<style>
+    html, body {
+        margin: 0;
+        overflow: hidden;
+        background: url("image/foret.jpg") center/cover no-repeat fixed;
+        font-family: Arial, sans-serif;
+        overscroll-behavior: none;
+        touch-action: none;
+    }
+
+    #zoneJeu {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        z-index: 3;
+    }
+
+    .ballon {
+        position: absolute;
+        width: 80px;
+        height: auto;
+        cursor: pointer;
+        user-select: none;
+        filter: drop-shadow(0 0 12px rgba(255, 255, 200, 0.9));
+        animation: pulseGlow 2s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+        0% { filter: drop-shadow(0 0 6px rgba(255,255,200,0.6)); }
+        50% { filter: drop-shadow(0 0 18px rgba(255,255,200,1)); }
+        100% { filter: drop-shadow(0 0 6px rgba(255,255,200,0.6)); }
+    }
+
+    #grattage {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: transparent;
+        display: none;
+        z-index: 15;
+        border-radius: 20px;
+    }
+
+    #finalScreen {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(circle at center, #ffefc2 0%, #ff8fb1 40%, #5b2a86 100%);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: white;
+        font-size: 3rem;
+        padding: 20px;
+        box-sizing: border-box;
+    }
+
+    #finalScreen h1 {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        text-shadow: 0 0 15px rgba(0,0,0,0.6);
+    }
+
+    #finalScreen p {
+        font-size: 2rem;
+        margin: 0;
+    }
+
+    /* Écran d'intro */
+    #introScreen {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 20;
+    }
+
+    #introBox {
+        background: white;
+        padding: 30px;
+        border-radius: 20px;
+        text-align: center;
+        font-size: 1.8rem;
+        color: #333;
+        max-width: 90%;
+    }
+
+    #startBtn {
+        margin-top: 20px;
+        padding: 10px 25px;
+        font-size: 1.4rem;
+        border: none;
+        border-radius: 10px;
+        background: #ff8fb1;
+        color: white;
+        cursor: pointer;
+    }
+</style>
+</head>
+
+<body>
+
+<!-- Écran d'introduction -->
+<div id="introScreen">
+    <div id="introBox">
+        <h1>Il faut cliquer 5 fois sur Papa</h1>
+        <button id="startBtn">Commencer</button>
+    </div>
+</div>
+
+<!-- Sons -->
+<audio id="bravoSon" src="son/bravo.mp3"></audio>
+<audio id="plocSon" src="son/ploc.mp3"></audio>
+<audio id="gratteSon" src="son/grattage.mp3"></audio>
+
+<div id="zoneJeu"></div>
+
+<canvas id="grattage" width="320" height="180"></canvas>
+
+<div id="finalScreen">
+    <div>
+        <h1>Bravo les filles !</h1>
+        <p>💖</p>
+    </div>
+</div>
+
+<script>
+let zone = document.getElementById("zoneJeu");
+let ballonsRestants = 5;
+
+/* Lancement du jeu après clic sur "Commencer" */
+document.getElementById("startBtn").addEventListener("click", () => {
+    document.getElementById("introScreen").style.display = "none";
+
+    for (let i = 0; i < ballonsRestants; i++) {
+        creerBallon();
+    }
+});
+
+function creerBallon() {
+    let b = document.createElement("img");
+    b.src = "image/genevieve.jpg";
+    b.classList.add("ballon");
+    b.style.left = Math.random() * (window.innerWidth - 80) + "px";
+    b.style.top = window.innerHeight + "px";
+    b.isExploded = false;
+
+    zone.appendChild(b);
+
+    let vitesse = 1 + Math.random() * 2;
+    function monter() {
+        let y = parseFloat(b.style.top);
+        b.style.top = (y - vitesse) + "px";
+
+        if (y < -100) {
+            if (!b.isExploded) {
+                b.remove();
+                creerBallon();
+            } else {
+                b.remove();
+            }
+        } else {
+            requestAnimationFrame(monter);
+        }
+    }
+    monter();
+
+    b.addEventListener("click", () => {
+        let sonPloc = document.getElementById("plocSon");
+        sonPloc.currentTime = 0;
+        sonPloc.play();
+
+        b.isExploded = true;
+        b.remove();
+        ballonsRestants--;
+
+        if (ballonsRestants === 0) {
+            setTimeout(() => {
+                activerGrattage();
+            }, 500);
+        }
+    });
+}
+
+function activerGrattage() {
+    let canvas = document.getElementById("grattage");
+    let ctx = canvas.getContext("2d");
+    canvas.style.display = "block";
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#b5b5b5";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#888";
+    ctx.font = "18px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("Gratte pour révéler ta surprise !", canvas.width / 2, canvas.height / 2);
+
+    let grattage = false;
+    let aGratte = false;
+    let fini = false;
+
+    let sonGratte = document.getElementById("gratteSon");
+    sonGratte.loop = true;
+
+    function gratter(x, y) {
+        aGratte = true;
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath();
+        ctx.arc(x, y, 20, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    function stopGrattage() {
+        if (fini) return;
+        fini = true;
+
+        sonGratte.pause();
+        sonGratte.currentTime = 0;
+
+        if (!aGratte) return;
+
+        finGrattage(canvas);
+    }
+
+    canvas.addEventListener("touchstart", () => {
+        grattage = true;
+        sonGratte.currentTime = 0;
+        sonGratte.play();
+    });
+
+    canvas.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        if (!grattage) return;
+        let rect = canvas.getBoundingClientRect();
+        let x = e.touches[0].clientX - rect.left;
+        let y = e.touches[0].clientY - rect.top;
+        gratter(x, y);
+    }, { passive: false });
+
+    canvas.addEventListener("touchend", () => {
+        grattage = false;
+        stopGrattage();
+    });
+
+    canvas.addEventListener("mousedown", () => {
+        grattage = true;
+        sonGratte.currentTime = 0;
+        sonGratte.play();
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+        if (!grattage) return;
+        let rect = canvas.getBoundingClientRect();
+        let x = e.clientX - rect.left;
+        let y = e.clientY - rect.top;
+        gratter(x, y);
+    });
+
+    canvas.addEventListener("mouseup", () => {
+        grattage = false;
+        stopGrattage();
+    });
+
+    window.addEventListener("mouseup", stopGrattage, { once: true });
+    window.addEventListener("touchend", stopGrattage, { once: true });
+}
+
+function finGrattage(canvas) {
+    canvas.style.pointerEvents = "none";
+    canvas.style.display = "none";
+
+    let bravo = document.getElementById("bravoSon");
+    bravo.currentTime = 0;
+    bravo.play();
+
+    document.getElementById("finalScreen").style.display = "flex";
+}
+</script>
+
+</body>
+</html>
